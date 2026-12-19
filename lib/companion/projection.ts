@@ -34,12 +34,14 @@ export interface ProjectionInput {
 
 export function applyScenario(baseEvents: YearEvent[], scenario?: ScenarioInjection): YearEvent[] {
   if (!scenario) return baseEvents
+  // A complete event supersedes a shift or an earlier entry for the same ID.
+  const overrides = new Map(scenario.adds?.map((event) => [event.id, event]))
   const shiftMap = new Map((scenario.shifts ?? []).map((s) => [s.eventId, s.toMonthIndex]))
-  const shifted = baseEvents.map((ev) => {
+  const shifted = baseEvents.filter((ev) => !overrides.has(ev.id)).map((ev) => {
     const newIndex = shiftMap.get(ev.id)
     return newIndex === undefined ? ev : { ...ev, monthIndex: newIndex }
   })
-  return [...shifted, ...(scenario.adds ?? [])]
+  return [...shifted, ...overrides.values()]
 }
 
 export function projectMonths(input: ProjectionInput): MonthProjection[] {
