@@ -10,7 +10,7 @@ Use the fictional demo profile and plans. Keep personal health and financial det
 
 1. Choose **Load profile**, then **Continue to Year-Ahead**.
 2. Compare August under Argan PPO and Atlas HDHP + HSA. The plan cards show the year's largest monthly expense alongside the annual total.
-3. In **Scenario rewind**, move the baby's arrival to June. On both cards the largest expense moves two months earlier. The annual totals on the cards stay the same. The family would need the money sooner.
+3. In **Scenario rewind**, move the baby's arrival to June. Both plans peak two months earlier. Annual totals stay at $5,714 for Argan and $8,452 for Atlas. The family would need the money sooner.
 
 ## How I built it
 
@@ -32,6 +32,8 @@ pnpm dev:all
 
 Open [the companion](http://localhost:3000/companion). For a simpler setup, `pnpm dev` starts the app alone and exercises the in-process fallback. Without a gateway key, the demo uses a sample profile and scripted narration.
 
+Run `pnpm test` offline to compare the plan cards with both benefits tools for Maya's base year and all three scenarios. They [apply the same rules](lib/companion/projection.ts) to each event. A shift changes the month and keeps the cost. A complete event in `adds` replaces any event with the same ID, including a shifted one. A new ID adds a separate event.
+
 ### Optional configuration
 
 Copy [.env.local.example](.env.local.example) to `.env.local` to override these settings.
@@ -49,6 +51,5 @@ To deploy your own copy on Vercel, import it as a Next.js project and configure 
 ## Prototype limits
 
 - The [sample plans](mcp/benefits-knowledge/data/plans.json) use illustrative costs. Riad has no carrier connection, enrollment action, authentication or persistent database.
-- The [timeline](lib/companion/year-ahead-utils.ts) replaces events by ID. The [scenario request](components/companion/phases/year-ahead.tsx) sends them as additions to the [server projection](lib/companion/projection.ts). Moving an event can count it twice in the server totals, so the narration can disagree with the cards.
 - [Sessions](lib/agent/session-store.ts) live in memory. A timer that resumes on a different server can lose the session. Use **Simulate check-in** on the plan-year screen to preview the follow-up.
 - The interface includes Spanish prompts. Most testing has been in English.

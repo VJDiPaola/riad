@@ -12,6 +12,7 @@ import type {
   YearAheadPayload,
 } from "@/lib/companion/types"
 import { SAMPLE_PROFILE } from "@/lib/companion/sample-data"
+import { PLAN_MONTHS } from "@/lib/companion/projection"
 import {
   toolComparePlans,
   toolProjectYear,
@@ -348,7 +349,7 @@ function buildNarrationPrompt(args: {
   const rowLines = args.rows
     .map(
       (r) =>
-        `- ${r.planName}: ~$${r.totalAnnual} annual, ~$${r.paycheckBiweekly}/biweekly, worst month ${r.worstMonth.monthIndex} (~$${r.worstMonth.amount}). Highlights: ${r.highlights.join(" / ")}`,
+        `- ${r.planName}: ~$${r.totalAnnual} annual, ~$${r.paycheckBiweekly}/biweekly, worst month ${PLAN_MONTHS[r.worstMonth.monthIndex]} (~$${r.worstMonth.amount}). Highlights: ${r.highlights.join(" / ")}`,
     )
     .join("\n")
   const citationLines = args.citations
@@ -374,7 +375,8 @@ function composeFallbackNarration(rows: ComparisonRow[], scenario?: ScenarioInje
   const expensive = sorted[sorted.length - 1]
   const delta = expensive.totalAnnual - cheaper.totalAnnual
   const scenarioPhrase = scenario ? `Under "${scenario.label}", ` : ""
-  return `${scenarioPhrase}${cheaper.planName} comes out about $${delta.toLocaleString()} cheaper across the year (~$${cheaper.totalAnnual.toLocaleString()} all-in vs ~$${expensive.totalAnnual.toLocaleString()}). Heaviest single month is around $${cheaper.worstMonth.amount}. Predictability vs upside is the real call here.`
+  const peakMonth = PLAN_MONTHS[cheaper.worstMonth.monthIndex]
+  return `${scenarioPhrase}${cheaper.planName} comes out about $${delta.toLocaleString()} cheaper across the year (~$${cheaper.totalAnnual.toLocaleString()} all-in vs ~$${expensive.totalAnnual.toLocaleString()}). Its most expensive month is ${peakMonth} at around $${cheaper.worstMonth.amount.toLocaleString()}. Predictability vs upside is the real call here.`
 }
 
 function cryptoRandom(): string {

@@ -4,24 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowRight, BookOpen, Sparkles } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useCompanion } from "@/components/companion/companion-context"
-import { PLANS, SCENARIOS } from "@/lib/companion/sample-data"
-import { getActiveEvents, projectPlan, formatUSD } from "@/lib/companion/year-ahead-utils"
+import { PLANS } from "@/lib/companion/sample-data"
+import { getActiveEvents, projectPlan, formatUSD, scenarioToInjection } from "@/lib/companion/year-ahead-utils"
 import { ScenarioControls } from "@/components/companion/year-ahead/scenario-controls"
 import { TimelineGrid } from "@/components/companion/year-ahead/timeline-grid"
 import { MonthDetail } from "@/components/companion/year-ahead/month-detail"
 import { PlanSummaryCard } from "@/components/companion/year-ahead/plan-summary-card"
-import type { ScenarioInjection } from "@/lib/companion/types"
-
-function scenarioToInjection(scenarioId: string | null): ScenarioInjection | undefined {
-  if (!scenarioId) return undefined
-  const sc = SCENARIOS.find((s) => s.id === scenarioId)
-  if (!sc) return undefined
-  return {
-    id: sc.id,
-    label: sc.label,
-    adds: sc.events,
-  }
-}
 
 export function YearAheadPhase() {
   const {

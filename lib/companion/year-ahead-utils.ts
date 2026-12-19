@@ -1,4 +1,5 @@
-import type { Plan, ScenarioOverride, YearEvent } from "./types"
+import type { Plan, ScenarioInjection, YearEvent } from "./types"
+import { applyScenario } from "./projection"
 import { BASE_EVENTS, PLAN_MONTHS, SCENARIOS } from "./sample-data"
 
 export interface MonthSlice {
@@ -21,17 +22,14 @@ export interface PlanProjection {
   paycheckBiweekly: number
 }
 
-export function getActiveEvents(scenarioId: string | null): YearEvent[] {
-  if (!scenarioId) return BASE_EVENTS
+export function scenarioToInjection(scenarioId: string | null): ScenarioInjection | undefined {
   const scenario = SCENARIOS.find((s) => s.id === scenarioId)
-  if (!scenario) return BASE_EVENTS
-  // Override matching ids, then append any new events.
-  const overrideIds = new Set(scenario.events.map((e) => e.id))
-  const merged: YearEvent[] = [
-    ...BASE_EVENTS.filter((e) => !overrideIds.has(e.id)),
-    ...scenario.events,
-  ]
-  return merged
+  if (!scenario) return undefined
+  return { id: scenario.id, label: scenario.label, adds: scenario.events }
+}
+
+export function getActiveEvents(scenarioId: string | null): YearEvent[] {
+  return applyScenario(BASE_EVENTS, scenarioToInjection(scenarioId))
 }
 
 export function projectPlan(plan: Plan, events: YearEvent[]): PlanProjection {
