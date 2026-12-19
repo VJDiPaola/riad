@@ -1,80 +1,54 @@
 # Riad
 
-Voice-first benefits companion that walks an employee through 12 months of decisions, not a one-shot enrollment wizard. Built for the Vercel hackathon on the **Workflow Development Kit (WDK)** track, layered with a custom **Benefits-Knowledge MCP** server.
+When would a family have to cover its biggest bill? I built Riad for the Vercel hackathon to help employees compare two benefits plans month by month. After a voice or text interview, employees can move an event on a timeline and see which month gets more expensive.
 
-> **Live demo:** https://v0-riad.vercel.app/
+[Try the demo](https://v0-riad.vercel.app/companion) · [Explore the comparison logic](lib/companion/year-ahead-utils.ts) · [Inspect the benefits tools](mcp/benefits-knowledge/tools.ts)
 
-## What it does
+## Try Maya's year
 
-1. **Life interview.** Tap the mic, talk for 30 seconds about your life. The agent extracts a structured profile.
-2. **Year-Ahead.** A WDK step calls the Benefits MCP to compare two seed plans (PPO + HDHP), returning month-by-month projections and cited narration.
-3. **Voice scenario rewind.** "What if a baby in March?" re-projects the year on the fly.
-4. **Durable check-in.** A workflow timer (sped up for the demo) fires later and surfaces a contextual banner: *"Your first paycheck deduction landed at $X — matches projection."*
+Use the fictional demo profile and plans. Keep personal health and financial details out of the prototype.
 
-## Architecture
+1. Choose **Load profile**, then **Continue to Year-Ahead**.
+2. Compare August under Argan PPO and Atlas HDHP + HSA. The plan cards show the year's largest monthly expense alongside the annual total.
+3. In **Scenario rewind**, move the baby's arrival to June. On both cards the largest expense moves two months earlier. The annual totals on the cards stay the same. The family would need the money sooner.
 
-```
-[ Next.js UI ]
-   ├─ companion-context.tsx
-   └─ phases/* (interview, year-ahead, decision, plan-year)
-                    │ fetch / SSE
-                    ▼
-[ app/api/companion/* ] ── start, advance, stream session
-                    │
-                    ▼
-[ Vercel Workflow (WDK) ]
-   step: ingestInterview   → AI SDK extracts profile from transcript
-   step: projectYearAhead  → calls Benefits MCP, returns rows + narration
-   step: scheduledCheckIn  → durable timer; re-engages UI via SSE
-                    │
-                    ▼
-[ Benefits-Knowledge MCP ]
-   tools: get_plan, compare_plans, project_year, find_in_network_provider
-   data:  seed plans (Argan PPO + Atlas HDHP) in mcp/benefits-knowledge/data/
-```
+## How I built it
 
-The companion agent ([lib/agent/companion-agent.ts](lib/agent/companion-agent.ts)) prefers the HTTP MCP transport but falls back to in-process tool calls when the MCP server is unreachable, so the production deployment runs without a separate MCP process.
+| Part | What it does |
+| --- | --- |
+| [Interview](components/companion/phases/life-interview.tsx) | Accepts voice, text or the sample profile. The [companion agent](lib/agent/companion-agent.ts) can extract a structured profile and narrate results through the Vercel AI SDK. |
+| [Plan comparison](lib/companion/year-ahead-utils.ts) | TypeScript adds monthly premiums and estimated event costs, then finds the most expensive month. The plan cards work without a language model. |
+| [Benefits server](mcp/benefits-knowledge/server.ts) | Exposes plan lookup, comparison, projections and sample provider search through the Model Context Protocol (MCP). The agent tries HTTP first and can run the same tools in process. |
+| [Check-in](workflows/companion-session.ts) | A Vercel Workflow timer schedules a follow-up. The [session API](app/api/companion/) streams updates to the Next.js interface using server-sent events. |
 
-## Local development
+## Run locally
+
+With Node.js 20.9 or later and pnpm, start Next.js and the local MCP server together.
 
 ```bash
-pnpm install
-pnpm dev:all   # runs Next.js + the local MCP server in parallel
+pnpm install --frozen-lockfile
+pnpm dev:all
 ```
 
-Open <http://localhost:3000/companion>.
+Open [the companion](http://localhost:3000/companion). For a simpler setup, `pnpm dev` starts the app alone and exercises the in-process fallback. Without a gateway key, the demo uses a sample profile and scripted narration.
 
-To run without the MCP HTTP server (mirrors the prod fallback path):
+### Optional configuration
 
-```bash
-pnpm dev
-```
+Copy [.env.local.example](.env.local.example) to `.env.local` to override these settings.
 
-## Environment variables
+| Variable | Purpose |
+| --- | --- |
+| `AI_GATEWAY_API_KEY` | Enables model calls for profile extraction and narration. |
+| `COMPANION_MODEL` | Defaults to `openai/gpt-4o-mini`. |
+| `BENEFITS_MCP_URL` | Defaults to `http://localhost:8787/mcp`. |
+| `BENEFITS_MCP_PORT` | Local server port, default `8787`. |
+| `COMPANION_CHECKIN_DELAY_MS` | Demo timer delay, default `30000` milliseconds. |
 
-Copy [.env.local.example](.env.local.example) to `.env.local` and fill in as needed.
+To deploy your own copy on Vercel, import it as a Next.js project and configure any optional keys in project settings. [next.config.mjs](next.config.mjs) enables the Workflow runtime. Leave the MCP URL unset to use the local fallback when no server is available.
 
-| Variable | Required | Notes |
-|---|---|---|
-| `AI_GATEWAY_API_KEY` | Recommended | Without it, narration uses deterministic stubs. Set in Vercel project settings for a real demo. |
-| `COMPANION_MODEL` | Optional | Defaults to `openai/gpt-4o-mini`. |
-| `BENEFITS_MCP_URL` | Local only | Defaults to `http://localhost:8787/mcp`. Leave unset in production — the in-process fallback handles tool calls. |
-| `BENEFITS_MCP_PORT` | Local only | Defaults to `8787`. |
-| `COMPANION_CHECKIN_DELAY_MS` | Optional | Durable check-in timer in ms. Default `30000`. |
+## Prototype limits
 
-## Deploy to Vercel
-
-1. Push the repo to GitHub.
-2. Import it as a new project in Vercel — framework auto-detects Next.js.
-3. In project settings → Environment Variables, set `AI_GATEWAY_API_KEY` (recommended). Leave `BENEFITS_MCP_URL` unset.
-4. Deploy. The WDK runtime is enabled automatically by `withWorkflow(nextConfig)` in [next.config.mjs](next.config.mjs).
-
-## Known prototype limitations
-
-- **In-memory session store.** [lib/agent/session-store.ts](lib/agent/session-store.ts) holds session state in a `Map`. This is fine for a solo demo (Vercel keeps the lambda warm), but a multi-user deployment needs Vercel KV / Redis. The durable check-in workflow may resume on a different lambda and surface a generic banner — the simulate button on the plan-year screen is the reliable trigger.
-- **No auth, no DB, no carrier APIs.** Seed plan data lives in [mcp/benefits-knowledge/data/plans.json](mcp/benefits-knowledge/data/plans.json).
-- **English-first.** Spanish prompts are wired but only lightly tested.
-
-## Stack
-
-Next.js 16 · React 19 · Tailwind 4 · Vercel WDK (`workflow`) · Vercel AI SDK (`ai`) · Model Context Protocol (`@modelcontextprotocol/sdk`, `@ai-sdk/mcp`) · Web Speech API.
+- The [sample plans](mcp/benefits-knowledge/data/plans.json) use illustrative costs. Riad has no carrier connection, enrollment action, authentication or persistent database.
+- The [timeline](lib/companion/year-ahead-utils.ts) replaces events by ID. The [scenario request](components/companion/phases/year-ahead.tsx) sends them as additions to the [server projection](lib/companion/projection.ts). Moving an event can count it twice in the server totals, so the narration can disagree with the cards.
+- [Sessions](lib/agent/session-store.ts) live in memory. A timer that resumes on a different server can lose the session. Use **Simulate check-in** on the plan-year screen to preview the follow-up.
+- The interface includes Spanish prompts. Most testing has been in English.
